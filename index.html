@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Cat Tumble</title>
+<title>Tumbling Cats</title>
 <meta name="claude:search" content="A playable cat-merging physics puzzle game. Drop round cartoon cats into a cardboard box by mouse, touch or keyboard; two of the same kind join into a bigger one, from newborn kitten up to mega chonk, and the game ends if the pile stays over the line. Shows the next cat, score and saved best. Also known as a Suika-style, watermelon or drop-and-merge game.">
 <meta name="description" content="Drop cats in a box, match pairs, and grow a mega chonk. Play in your browser.">
-<meta property="og:title" content="Cat Tumble">
+<meta property="og:title" content="Tumbling Cats">
 <meta property="og:description" content="Drop cats in a box, match pairs, and grow a mega chonk. Play in your browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@700;900&display=swap">
@@ -36,7 +36,7 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-of
 <body>
 <svg id="awning" aria-hidden="true"><defs><pattern id="st" width="240" height="44" patternUnits="userSpaceOnUse"><path d="M0 0H240V5H0Z" fill="#0f4e50"/><path d="M40 5V16M120 5V10M200 5V18" stroke="#fff4dc" stroke-width="2"/><g fill="none" stroke-width="2"><circle cx="40" cy="28" r="12" fill="#e8476a"/><path d="M30 24Q40 18 50 24M29 30Q40 24 51 30M33 36Q40 31 47 36" stroke="#ff8fa6"/><circle cx="200" cy="30" r="12" fill="#ffc94a"/><path d="M190 26Q200 20 210 26M189 32Q200 26 211 32M193 38Q200 33 207 38" stroke="#ffe59c"/></g><path d="M106 22Q120 4 136 22L142 28L130 32Q112 34 106 22Z" fill="#c9ced8"/><circle cx="126" cy="14" r="5" fill="#f5a3b4"/><circle cx="134" cy="23" r="1.6" fill="#33202b"/><path d="M107 25Q96 30 100 38" fill="none" stroke="#f5a3b4" stroke-width="2"/></pattern></defs><rect width="100%" height="44" fill="url(#st)"/></svg>
 <main>
-<header><h1>Cat Tumble</h1><dl><div><dt>Score</dt><dd id="score">0</dd></div><div><dt>Best</dt><dd id="best">0</dd></div></dl></header>
+<header><h1>Tumbling Cats</h1><dl><div><dt>Score</dt><dd id="score">0</dd></div><div><dt>Best</dt><dd id="best">0</dd></div></dl></header>
 <div id="stage"><canvas id="board" tabindex="0" role="img" aria-label="Cat box. Left and right arrows aim, Space drops."></canvas>
 <div id="card" hidden><h2>The box is full!</h2><p id="msg"></p><button id="go">Play again</button></div></div>
 <canvas id="line" role="img" aria-label="Cats from smallest to biggest: newborn kitten, grey kitten, ginger tabby, Siamese, black cat, calico, Russian Blue, tuxedo cat, Ragdoll, Maine Coon, mega chonk"></canvas>

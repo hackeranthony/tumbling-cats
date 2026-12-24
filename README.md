@@ -1,4 +1,4 @@
-# Cat Tumble
+# Tumbling Cats
 
 Drop cats in a box. Two of the same kind join into a bigger cat, from newborn kitten up to mega chonk.
 
