@@ -14,13 +14,13 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;background:var(--wall);color:var(--cream);font:700 16px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip}
 #awning{display:block;width:100%;height:44px}
-main{width:min(100% - 32px,460px,max(270px,(100vh - 218px)*.8148));margin:auto;padding:6px 0 20px}
+main{width:min(100% - 32px,500px,max(270px,(100vh - 224px)*.9111));margin:auto;padding:6px 0 20px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 h1{font:400 clamp(24px,6vw,34px)/1.05 "Titan One","Arial Black",sans-serif;margin:0}
 dl{display:flex;gap:14px;margin:0;text-align:right}
 dt{font-size:14px;line-height:1.1}dd{margin:0;font-weight:900;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
 #stage{position:relative}
-#board{display:block;width:100%;aspect-ratio:440/540;touch-action:none;cursor:pointer}
+#board{display:block;width:100%;aspect-ratio:492/540;touch-action:none;cursor:pointer}
 #card{position:absolute;inset:18% 8% auto;display:grid;justify-items:center;gap:8px;text-align:center;padding:22px 16px;border-radius:20px;color:var(--ink);background:var(--cream);box-shadow:0 8px 0 #43152b40}
 #card[hidden]{display:none}
 h2{font:400 28px/1.1 "Titan One","Arial Black",sans-serif;margin:0}p{margin:0}
@@ -36,7 +36,7 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-of
 #volume::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#ffc94a var(--v),#0f4e50 var(--v))}
 #volume::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--cream);box-shadow:0 2px 0 #0f4e50}
 @media (max-height:600px){#awning{display:none}}
-@media (max-height:500px) and (orientation:landscape){main{display:grid;grid-template-columns:calc((100vh - 16px)*.8148) 220px;grid-template-rows:auto auto auto;column-gap:20px;width:max-content;padding:8px 0;align-content:start}#stage{grid-area:1/1/4/2}header{flex-wrap:wrap}#card{inset:8% 4% auto}.bar{align-self:start}}
+@media (max-height:500px) and (orientation:landscape){main{display:grid;grid-template-columns:calc((100vh - 16px)*.9111) 220px;grid-template-rows:auto auto auto;column-gap:20px;width:max-content;padding:8px 0;align-content:start}#stage{grid-area:1/1/4/2}header{flex-wrap:wrap}#card{inset:8% 4% auto}.bar{align-self:start}}
 </style>
 </head>
 <body>
@@ -64,7 +64,7 @@ const FULL_SECONDS = 2;     // how long a cat may poke over the line
 const DROP_WAIT = .5;       // seconds between drops
 const CHONK_BONUS = 100;    // for joining two mega chonks
 
-const W = 400, H = 500, LINE = 112, HOLD_Y = 50, WALL = 20;   // box, in game units
+const W = 452, H = 500, LINE = 112, HOLD_Y = 50, WALL = 20, VIEW = W + 2 * WALL;   // box, in game units; two mega chonks fit exactly, so side by side they always touch
 const $ = id => document.getElementById(id);
 const canvas = $('board'), ctx = canvas.getContext('2d');
 const store = {
@@ -201,7 +201,7 @@ function end() {
 
 // ---------- Controls ----------
 function showScore() { $('score').textContent = game.score; $('best').textContent = Math.max(best, game.score); }
-const worldX = e => { const b = canvas.getBoundingClientRect(); return (e.clientX - b.left) / b.width * 440 - WALL; };
+const worldX = e => { const b = canvas.getBoundingClientRect(); return (e.clientX - b.left) / b.width * VIEW - WALL; };
 let held = null, endedAt = 0;
 canvas.onpointermove = e => { if (held === null || held === e.pointerId) aimAt(worldX(e)); };
 canvas.onpointerdown = e => { if (held !== null || e.button) return; held = e.pointerId; canvas.setPointerCapture(e.pointerId); aimAt(worldX(e)); };
@@ -351,12 +351,12 @@ function fit(cv, c, units) {
 }
 function draw(dt) {
   const c = ctx, g = game;
-  fit(canvas, c, 440); c.clearRect(0, 0, 440, H + 40);
+  fit(canvas, c, VIEW); c.clearRect(0, 0, VIEW, H + 40);
   const worry = g.cats.some(f => f.high > .4);
-  c.fillStyle = '#8f5f35'; c.beginPath(); c.roundRect(0, LINE - 16, 440, H + 40 - LINE + 16, 16); c.fill();
-  c.fillStyle = '#c98f55'; c.beginPath(); c.roundRect(0, LINE - 16, 440, H + 40 - LINE + 8, 16); c.fill();
+  c.fillStyle = '#8f5f35'; c.beginPath(); c.roundRect(0, LINE - 16, VIEW, H + 40 - LINE + 16, 16); c.fill();
+  c.fillStyle = '#c98f55'; c.beginPath(); c.roundRect(0, LINE - 16, VIEW, H + 40 - LINE + 8, 16); c.fill();
   for (const s of [0, 1]) {       // open flaps
-    c.save(); if (s) { c.translate(440, 0); c.scale(-1, 1); }
+    c.save(); if (s) { c.translate(VIEW, 0); c.scale(-1, 1); }
     c.fillStyle = '#dba869'; c.beginPath(); c.moveTo(2, LINE - 6); c.lineTo(20, LINE - 6); c.lineTo(14, LINE + 74); c.lineTo(0, LINE + 80); c.closePath(); c.fill(); c.restore();
   }
   c.save(); c.translate(WALL, 0);
