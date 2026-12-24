@@ -9,6 +9,7 @@ Open `index.html` in any browser. There is nothing to install.
 - **Mouse or touch:** aim, then click or lift your finger to drop
 - **Keyboard:** left and right arrows (or A and D) to aim, Space to drop
 - The game ends when a cat rests above the dashed line for two seconds.
+- Merge two mega chonks and you win. You can keep playing for a higher score.
 
 ## Change it
 
