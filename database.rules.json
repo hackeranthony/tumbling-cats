@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "best": {
+      ".read": true,
+      ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val())",
+      ".validate": "newData.hasChildren(['name', 'score', 'at'])",
+      "name": {
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+      },
+      "score": {
+        ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 20000 && newData.val() % 1 === 0"
+      },
+      "at": {
+        ".validate": "newData.val() === now"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  }
+}

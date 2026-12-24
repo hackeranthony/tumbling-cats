@@ -29,6 +29,10 @@ button{font:900 16px Nunito,system-ui,sans-serif;min-height:44px;border:0;border
 button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
 #go{background:var(--red);color:#fff;font-size:18px;padding:0 26px;min-height:50px}#go:hover{background:#cc3357}
 .bar{display:flex;gap:10px;justify-content:space-between}
+#claim{display:grid;gap:6px;width:100%}#claim[hidden]{display:none}#claim div{display:flex;gap:8px}
+#nick{flex:1;min-height:44px;border:2px solid #43152b55;border-radius:14px;padding:0 12px;background:#fff;color:var(--ink);font:700 16px Nunito,system-ui,sans-serif}
+#save{background:var(--ink);color:#fff}#save:hover{background:#5e2440}
+#bestlabel{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-height:600px){#awning{display:none}}
 @media (max-height:500px) and (orientation:landscape){main{display:grid;grid-template-columns:calc((100vh - 16px)*.8148) 220px;grid-template-rows:auto auto auto;column-gap:20px;width:max-content;padding:8px 0;align-content:start}#stage{grid-area:1/1/4/2}header{flex-wrap:wrap}#card{inset:8% 4% auto}.bar{align-self:start}}
 </style>
@@ -36,9 +40,11 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-of
 <body>
 <svg id="awning" aria-hidden="true"><defs><pattern id="st" width="240" height="44" patternUnits="userSpaceOnUse"><path d="M0 0H240V5H0Z" fill="#0f4e50"/><path d="M40 5V16M120 5V10M200 5V18" stroke="#fff4dc" stroke-width="2"/><g fill="none" stroke-width="2"><circle cx="40" cy="28" r="12" fill="#e8476a"/><path d="M30 24Q40 18 50 24M29 30Q40 24 51 30M33 36Q40 31 47 36" stroke="#ff8fa6"/><circle cx="200" cy="30" r="12" fill="#ffc94a"/><path d="M190 26Q200 20 210 26M189 32Q200 26 211 32M193 38Q200 33 207 38" stroke="#ffe59c"/></g><path d="M106 22Q120 4 136 22L142 28L130 32Q112 34 106 22Z" fill="#c9ced8"/><circle cx="126" cy="14" r="5" fill="#f5a3b4"/><circle cx="134" cy="23" r="1.6" fill="#33202b"/><path d="M107 25Q96 30 100 38" fill="none" stroke="#f5a3b4" stroke-width="2"/></pattern></defs><rect width="100%" height="44" fill="url(#st)"/></svg>
 <main>
-<header><h1>Tumbling Cats</h1><dl><div><dt>Score</dt><dd id="score">0</dd></div><div><dt>Best</dt><dd id="best">0</dd></div></dl></header>
+<header><h1>Tumbling Cats</h1><dl><div><dt>Score</dt><dd id="score">0</dd></div><div><dt id="bestlabel">Best</dt><dd id="best">0</dd></div></dl></header>
 <div id="stage"><canvas id="board" tabindex="0" role="img" aria-label="Cat box. Left and right arrows aim, Space drops."></canvas>
-<div id="card" hidden><h2>The box is full!</h2><p id="msg"></p><button id="go">Play again</button></div></div>
+<div id="card" hidden><h2>The box is full!</h2><p id="msg"></p>
+<form id="claim" hidden><label for="nick">Add your name for everyone to see</label><div><input id="nick" maxlength="16" autocomplete="off" placeholder="Nickname" required><button id="save">Save</button></div></form>
+<button id="go">Play again</button></div></div>
 <canvas id="line" role="img" aria-label="Cats from smallest to biggest: newborn kitten, grey kitten, ginger tabby, Siamese, black cat, calico, Russian Blue, tuxedo cat, Ragdoll, Maine Coon, mega chonk"></canvas>
 <div class="bar"><button id="new">New game</button><button id="sound">Sound on</button></div>
 </main>
@@ -58,6 +64,8 @@ const FULL_SECONDS = 2;     // how long a cat may poke over the line
 const DROP_WAIT = .5;       // seconds between drops
 const CHONK_BONUS = 100;    // for joining two mega chonks
 
+const BEST_URL = '';        // Firebase database address for the shared best score; empty turns sharing off
+
 const W = 400, H = 500, LINE = 112, HOLD_Y = 50, WALL = 20;   // box, in game units
 const $ = id => document.getElementById(id);
 const canvas = $('board'), ctx = canvas.getContext('2d');
@@ -65,6 +73,7 @@ const store = {
   get(k) { try { return localStorage.getItem('cattumble-' + k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('cattumble-' + k, v); } catch {} }
 };
+let champion = null;         // best score of all players: { name, score }, or null when we can't reach it
 let best = Number(store.get('best')) || 0, soundOn = store.get('sound') !== 'off';
 let game, puffs = [], keys = {}, last = 0, spare = 0;
 
@@ -73,7 +82,7 @@ const fullSize = f => CATS[f.kind][1];
 function newGame() {
   if (game) best = Math.max(best, game.score);
   game = { cats: [], score: 0, aim: W / 2, now: 0, next: pick(), wait: 0, over: false, biggest: 0 };
-  puffs = []; $('card').hidden = true; showScore();
+  puffs = []; $('card').hidden = true; showScore(); loadChampion();
 }
 function makeCat(kind, x, y, size = 1) {
   return { kind, x, y, vx: 0, vy: 0, angle: 0, spin: 0, size, r: CATS[kind][1] * size, high: 0, landed: false };
@@ -186,15 +195,56 @@ function tick(dt) {         // one sixtieth of a second
 }
 function end() {
   game.over = true; endedAt = performance.now();
-  const record = game.score > best;
+  const record = game.score > best, finished = game;
   if (record) { best = game.score; store.set('best', best); }
   showScore(); beep(300, 90, .5);
-  $('msg').textContent = `You scored ${game.score} and your biggest was a ${CATS[game.biggest][0]}.` + (record ? ' New best!' : '');
-  $('card').hidden = false; $('go').focus({ preventScroll: true });
+  const text = `You scored ${game.score} and your biggest was a ${CATS[game.biggest][0]}.`;
+  $('msg').textContent = text + (record ? ' New personal best!' : ` Your best is ${best}.`);
+  $('claim').hidden = true; $('card').hidden = false; $('go').focus({ preventScroll: true });
+  // Check the latest shared best before offering the top spot
+  loadChampion().then(ok => {
+    if (!ok || game !== finished || game.score <= (champion?.score ?? 0)) return;
+    $('msg').textContent = text + ' That\'s the best score of all players!';
+    $('nick').value = store.get('nick') || ''; $('save').disabled = false; $('claim').hidden = false;
+    if (matchMedia('(pointer:fine)').matches) $('nick').focus({ preventScroll: true });
+  });
 }
 
 // ---------- Controls ----------
-function showScore() { $('score').textContent = game.score; $('best').textContent = Math.max(best, game.score); }
+function showScore() {
+  const top = champion ? champion.score : best, leading = game.score > top;
+  $('score').textContent = game.score; $('best').textContent = Math.max(top, game.score);
+  $('bestlabel').textContent = !champion?.name ? 'Best' : leading ? 'Best: you!' : 'Best: ' + champion.name;
+}
+
+// ---------- Shared best score: one record in an online database ----------
+// The database's own rules only accept a score that beats the current one.
+async function loadChampion() {
+  if (!BEST_URL) return false;
+  try {
+    const r = await fetch(BEST_URL + '/best.json', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw r.status;
+    const d = await r.json();
+    champion = d && Number.isFinite(d.score) ? { name: String(d.name).slice(0, 16), score: d.score } : { name: '', score: 0 };
+    showScore(); return true;
+  } catch { return false; }
+}
+$('claim').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('nick').value.replace(/\s+/g, ' ').trim().slice(0, 16), finished = game, score = game.score;
+  if (!name || $('save').disabled) return;
+  $('save').disabled = true; store.set('nick', name);
+  let message = 'Couldn\'t save your score. Check your connection and try again.';
+  try {
+    const r = await fetch(BEST_URL + '/best.json', { method: 'PUT', body: JSON.stringify({ name, score, at: { '.sv': 'timestamp' } }), signal: AbortSignal.timeout(8000) });
+    if (r.ok) { champion = { name, score }; message = `Saved! ${name} holds the best score: ${score}.`; }
+    else if (await loadChampion() && champion.score >= score) message = `So close! ${champion.name} just beat you with ${champion.score}.`;
+  } catch {}
+  if (game !== finished) return showScore();
+  showScore(); $('msg').textContent = message; $('save').disabled = false;
+  $('claim').hidden = (champion?.score ?? 0) >= score;
+  if ($('claim').hidden) $('go').focus({ preventScroll: true });
+};
 const worldX = e => { const b = canvas.getBoundingClientRect(); return (e.clientX - b.left) / b.width * 440 - WALL; };
 let held = null, endedAt = 0;
 canvas.onpointermove = e => { if (held === null || held === e.pointerId) aimAt(worldX(e)); };
@@ -203,7 +253,7 @@ canvas.onpointerup = e => { if (e.pointerId !== held) return; held = null; aimAt
 canvas.onpointercancel = e => { if (e.pointerId === held) held = null; };
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
   if (e.repeat && e.target.tagName === 'BUTTON') e.preventDefault();
   if (KEYS[e.code]) { keys[KEYS[e.code]] = true; e.preventDefault(); }
   else if (['Space', 'ArrowDown', 'Enter', 'NumpadEnter'].includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!e.repeat) drop(); }
