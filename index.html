@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cat Tumble</title>
+<meta name="claude:search" content="A playable cat-merging physics puzzle game. Drop round cartoon cats into a cardboard box by mouse, touch or keyboard; two of the same kind join into a bigger one, from newborn kitten up to mega chonk, and the game ends if the pile stays over the line. Shows the next cat, score and saved best. Also known as a Suika-style, watermelon or drop-and-merge game.">
+<meta name="description" content="Drop cats in a box, match pairs, and grow a mega chonk. Play in your browser.">
+<meta property="og:title" content="Cat Tumble">
+<meta property="og:description" content="Drop cats in a box, match pairs, and grow a mega chonk. Play in your browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@700;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#43152b;--wall:#17696b;--cream:#fff4dc;--red:#e8476a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--wall);color:var(--cream);font:700 16px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip}
+#awning{display:block;width:100%;height:44px}
+main{width:min(100% - 32px,460px,max(270px,(100vh - 218px)*.8148));margin:auto;padding:6px 0 20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+h1{font:400 clamp(24px,6vw,34px)/1.05 "Titan One","Arial Black",sans-serif;margin:0}
+dl{display:flex;gap:14px;margin:0;text-align:right}
+dt{font-size:14px;line-height:1.1}dd{margin:0;font-weight:900;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+#stage{position:relative}
+#board{display:block;width:100%;aspect-ratio:440/540;touch-action:none;cursor:pointer}
+#card{position:absolute;inset:18% 8% auto;display:grid;justify-items:center;gap:8px;text-align:center;padding:22px 16px;border-radius:20px;color:var(--ink);background:var(--cream);box-shadow:0 8px 0 #43152b40}
+#card[hidden]{display:none}
+h2{font:400 28px/1.1 "Titan One","Arial Black",sans-serif;margin:0}p{margin:0}
+#line{display:block;width:100%;aspect-ratio:11/1;margin:8px 0}
+button{font:900 16px Nunito,system-ui,sans-serif;min-height:44px;border:0;border-radius:14px;padding:0 16px;background:var(--cream);color:var(--ink);cursor:pointer}
+button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
+#go{background:var(--red);color:#fff;font-size:18px;padding:0 26px;min-height:50px}#go:hover{background:#cc3357}
+.bar{display:flex;gap:10px;justify-content:space-between}
+@media (max-height:600px){#awning{display:none}}
+@media (max-height:500px) and (orientation:landscape){main{display:grid;grid-template-columns:calc((100vh - 16px)*.8148) 220px;grid-template-rows:auto auto auto;column-gap:20px;width:max-content;padding:8px 0;align-content:start}#stage{grid-area:1/1/4/2}header{flex-wrap:wrap}#card{inset:8% 4% auto}.bar{align-self:start}}
+</style>
+</head>
+<body>
+<svg id="awning" aria-hidden="true"><defs><pattern id="st" width="240" height="44" patternUnits="userSpaceOnUse"><path d="M0 0H240V5H0Z" fill="#0f4e50"/><path d="M40 5V16M120 5V10M200 5V18" stroke="#fff4dc" stroke-width="2"/><g fill="none" stroke-width="2"><circle cx="40" cy="28" r="12" fill="#e8476a"/><path d="M30 24Q40 18 50 24M29 30Q40 24 51 30M33 36Q40 31 47 36" stroke="#ff8fa6"/><circle cx="200" cy="30" r="12" fill="#ffc94a"/><path d="M190 26Q200 20 210 26M189 32Q200 26 211 32M193 38Q200 33 207 38" stroke="#ffe59c"/></g><path d="M106 22Q120 4 136 22L142 28L130 32Q112 34 106 22Z" fill="#c9ced8"/><circle cx="126" cy="14" r="5" fill="#f5a3b4"/><circle cx="134" cy="23" r="1.6" fill="#33202b"/><path d="M107 25Q96 30 100 38" fill="none" stroke="#f5a3b4" stroke-width="2"/></pattern></defs><rect width="100%" height="44" fill="url(#st)"/></svg>
+<main>
+<header><h1>Cat Tumble</h1><dl><div><dt>Score</dt><dd id="score">0</dd></div><div><dt>Best</dt><dd id="best">0</dd></div></dl></header>
+<div id="stage"><canvas id="board" tabindex="0" role="img" aria-label="Cat box. Left and right arrows aim, Space drops."></canvas>
+<div id="card" hidden><h2>The box is full!</h2><p id="msg"></p><button id="go">Play again</button></div></div>
+<canvas id="line" role="img" aria-label="Cats from smallest to biggest: newborn kitten, grey kitten, ginger tabby, Siamese, black cat, calico, Russian Blue, tuxedo cat, Ragdoll, Maine Coon, mega chonk"></canvas>
+<div class="bar"><button id="new">New game</button><button id="sound">Sound on</button></div>
+</main>
+<script>
+{
+// ---------- Settings: easy things to tweak ----------
+const CATS = [              // smallest to biggest: name, radius, fur, shade, eyes
+  ['newborn kitten', 14, '#ffd9cf', '#f0b3a6', '#5aa9e6'], ['grey kitten', 19, '#b9bcc9', '#8f93a6', '#7ed0a0'],
+  ['ginger tabby', 26, '#ffab4a', '#e8862a', '#8fd14f'], ['Siamese', 33, '#fbeacb', '#e3c69b', '#4aa8ff'],
+  ['black cat', 41, '#3b3547', '#26212f', '#ffe14d'], ['calico', 50, '#fffaf0', '#e5d8c6', '#8fd14f'],
+  ['Russian Blue', 60, '#8ea6c4', '#6b84a5', '#b8e86b'], ['tuxedo cat', 71, '#3f4257', '#2a2c3d', '#7fe0c0'],
+  ['Ragdoll', 83, '#f4eadf', '#d3c3b6', '#4fb0ff'], ['Maine Coon', 97, '#a8734a', '#7f5232', '#ffd24a'],
+  ['mega chonk', 113, '#ffc067', '#ee9a3a', '#5fc27a']];
+const DROPPABLE = 4;        // only the four smallest cats are handed to you
+const GRAVITY = 1500, BOUNCE = .15, GRIP = .4;
+const FULL_SECONDS = 2;     // how long a cat may poke over the line
+const DROP_WAIT = .5;       // seconds between drops
+const CHONK_BONUS = 100;    // for joining two mega chonks
+
+const W = 400, H = 500, LINE = 112, HOLD_Y = 50, WALL = 20;   // box, in game units
+const $ = id => document.getElementById(id);
+const canvas = $('board'), ctx = canvas.getContext('2d');
+const store = {
+  get(k) { try { return localStorage.getItem('cattumble-' + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('cattumble-' + k, v); } catch {} }
+};
+let best = Number(store.get('best')) || 0, soundOn = store.get('sound') !== 'off';
+let game, puffs = [], keys = {}, last = 0, spare = 0;
+
+const pick = () => Math.floor(Math.random() * DROPPABLE);
+const fullSize = f => CATS[f.kind][1];
+function newGame() {
+  if (game) best = Math.max(best, game.score);
+  game = { cats: [], score: 0, aim: W / 2, now: 0, next: pick(), wait: 0, over: false, biggest: 0 };
+  puffs = []; $('card').hidden = true; showScore();
+}
+function makeCat(kind, x, y, size = 1) {
+  return { kind, x, y, vx: 0, vy: 0, angle: 0, spin: 0, size, r: CATS[kind][1] * size, high: 0, landed: false };
+}
+function aimAt(x) { const r = CATS[game.now][1]; game.aim = Math.max(r, Math.min(W - r, x)); }
+function drop() {
+  if (game.over || game.wait > 0) return;
+  aimAt(game.aim);
+  game.cats.push(makeCat(game.now, game.aim, HOLD_Y));
+  game.biggest = Math.max(game.biggest, game.now);
+  game.now = game.next; game.next = pick(); game.wait = DROP_WAIT;
+  aimAt(game.aim); beep(300, 200, .06);
+}
+
+// ---------- Physics: every cat is a round body with two solid ears ----------
+// Each small step finds who is touching, fixes their speeds, moves everyone, then
+// nudges overlapping cats apart. The nudge never adds speed, so nobody gets launched.
+const FLOOR = { x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: 0, im: 0, turn: 0 };   // stands in for walls: never moves
+const NEAR = .3;            // this close counts as touching, so resting cats stay put
+const REACH = 1.46;         // ear tips stick out this far, compared with the body
+// Solid circles that make up a cat of radius 1: [x, y, radius]. The body, then the base and tip of each ear.
+const solid = (tx, ty) => [[0, 0, 1], [-.61, -.8, .28], [.61, -.8, .28], [-tx, -ty, .12], [tx, -ty, .12]];
+const SHAPES = CATS.map(([name]) => name === 'Maine Coon' ? solid(.71, 1.17) : solid(.67, 1.1));
+function physics(h) {
+  const list = game.cats, touches = [], joins = [];
+  for (const f of list) {
+    if (f.size < 1) f.size = Math.min(1, f.size + h * 3);         // joined cat swells to full size
+    f.r = fullSize(f) * f.size; f.im = 1 / f.r; f.turn = 2 * f.im / (f.r * f.r); f.vy += GRAVITY * h;
+    const c = Math.cos(f.angle) * f.r, s = Math.sin(f.angle) * f.r;
+    f.parts = SHAPES[f.kind].map(([x, y, r]) => ({ x: f.x + x * c - y * s, y: f.y + x * s + y * c, r: r * f.r }));
+  }
+  // (px, py) is where they touch, (nx, ny) points from a to b
+  const touch = (a, b, px, py, nx, ny, depth) => {
+    const ax = px - a.x, ay = py - a.y, bx = px - b.x, by = py - b.y, an = ax * ny - ay * nx, bn = bx * ny - by * nx;
+    const at = ax * nx + ay * ny, bt = bx * nx + by * ny;         // leverage along and across the contact
+    const speed = (b.vx - b.spin * by - a.vx + a.spin * ay) * nx + (b.vy + b.spin * bx - a.vy - a.spin * ax) * ny;
+    a.landed = b.landed = a.touching = b.touching = true;
+    touches.push({ a, b, nx, ny, an, bn, at, bt, depth, push: 0, rub: 0, bounce: speed < -120 ? -speed * BOUNCE : 0,
+      m: a.im + b.im + an * an * a.turn + bn * bn * b.turn, mt: a.im + b.im + at * at * a.turn + bt * bt * b.turn });
+  };
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, reach = (a.r + b.r) * REACH;
+    if (dx * dx + dy * dy > reach * reach) continue;              // far apart: skip the slower maths
+    for (const p of a.parts) for (const q of b.parts) {
+      const x = q.x - p.x, y = q.y - p.y, far = p.r + q.r + .5, dd = x * x + y * y;
+      if (dd > far * far) continue;
+      const d = Math.sqrt(dd) || .001, depth = p.r + q.r - d;
+      if (a.kind === b.kind && !a.used && !b.used) { a.used = b.used = true; joins.push([a, b]); }
+      if (depth > -NEAR) touch(a, b, p.x + x / d * (p.r - depth / 2), p.y + y / d * (p.r - depth / 2), x / d, y / d, depth);
+    }
+  }
+  for (const f of list) for (const p of f.parts) {
+    if (p.x < p.r + NEAR) touch(f, FLOOR, 0, p.y, -1, 0, p.r - p.x);
+    if (p.x > W - p.r - NEAR) touch(f, FLOOR, W, p.y, 1, 0, p.x + p.r - W);
+    if (p.y > H - p.r - NEAR) touch(f, FLOOR, p.x, H, 0, 1, p.y + p.r - H);
+  }
+  // Give both cats an equal and opposite shove: p along the contact, g across it
+  const shove = ({ a, b, nx, ny, an, bn, at, bt }, p, g) => {
+    const x = nx * p - ny * g, y = ny * p + nx * g;
+    a.vx -= x * a.im; a.vy -= y * a.im; a.spin -= (an * p + at * g) * a.turn;
+    b.vx += x * b.im; b.vy += y * b.im; b.spin += (bn * p + bt * g) * b.turn;
+  };
+  for (let pass = 0; pass < 6; pass++) for (const t of touches) {
+    const { a, b, nx, ny, an, bn, at, bt } = t;
+    // Along the contact: stop them moving into each other, with a small bounce on hard hits
+    const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + b.spin * bn - a.spin * an, old = t.push;
+    t.push = Math.max(0, old + (t.bounce - closing) / t.m); shove(t, t.push - old, 0);
+    // Across the contact: friction, which is what makes cats roll
+    const slide = (a.vx - b.vx) * ny + (b.vy - a.vy) * nx + b.spin * bt - a.spin * at, was = t.rub;
+    t.rub = Math.max(-GRIP * t.push, Math.min(GRIP * t.push, was - slide / t.mt)); shove(t, 0, t.rub - was);
+  }
+  for (const f of list) { f.x += f.vx * h; f.y += f.vy * h; f.spin *= .9985; f.angle += f.spin * h; }
+  for (const { a, b, nx, ny, an, bn, depth, m } of touches) {
+    const nudge = Math.max(0, depth - .2) * .4 / m;
+    a.x -= nx * nudge * a.im; a.y -= ny * nudge * a.im; a.angle -= an * nudge * a.turn;
+    b.x += nx * nudge * b.im; b.y += ny * nudge * b.im; b.angle += bn * nudge * b.turn;
+  }
+  for (const f of list) { f.x = Math.max(f.r, Math.min(W - f.r, f.x)); f.y = Math.min(H - f.r, f.y); }
+  FLOOR.x = FLOOR.y = FLOOR.angle = 0;
+  if (joins.length) join(joins);
+}
+function join(pairs) {
+  for (const [a, b] of pairs) {
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, kind = a.kind + 1;
+    game.score += kind * (kind + 1) / 2;
+    puffs.push({ x, y, r: a.r, color: CATS[a.kind][2], age: 0 });
+    if (kind < CATS.length) {
+      const f = makeCat(kind, x, y, .5);
+      f.vx = (a.vx + b.vx) / 2; f.vy = (a.vy + b.vy) / 2; f.angle = a.angle; f.landed = true;
+      game.cats.push(f); game.biggest = Math.max(game.biggest, kind);
+    } else game.score += CHONK_BONUS;
+    meow(a.kind);           // the voice of the cats that just joined
+  }
+  game.cats = game.cats.filter(f => !f.used);
+  store.set('best', Math.max(best, game.score));
+  showScore();
+}
+function tick(dt) {         // one sixtieth of a second
+  if (game.over) return;
+  game.wait = Math.max(0, game.wait - dt);
+  if (keys.left || keys.right) aimAt(game.aim + ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 330 * dt);
+  for (const f of game.cats) f.touching = false;
+  for (let i = 0; i < 8; i++) physics(dt / 8);
+  for (const f of game.cats) {
+    // Only cats resting on the pile count, not ones falling or bouncing past the line
+    if (f.y - f.r >= LINE) f.high = 0;
+    else if (f.touching && Math.hypot(f.vx, f.vy) < 120) f.high += dt;
+    if (f.high > FULL_SECONDS) return end();
+  }
+}
+function end() {
+  game.over = true; endedAt = performance.now();
+  const record = game.score > best;
+  if (record) { best = game.score; store.set('best', best); }
+  showScore(); beep(300, 90, .5);
+  $('msg').textContent = `You scored ${game.score} and your biggest was a ${CATS[game.biggest][0]}.` + (record ? ' New best!' : '');
+  $('card').hidden = false; $('go').focus({ preventScroll: true });
+}
+
+// ---------- Controls ----------
+function showScore() { $('score').textContent = game.score; $('best').textContent = Math.max(best, game.score); }
+const worldX = e => { const b = canvas.getBoundingClientRect(); return (e.clientX - b.left) / b.width * 440 - WALL; };
+let held = null, endedAt = 0;
+canvas.onpointermove = e => { if (held === null || held === e.pointerId) aimAt(worldX(e)); };
+canvas.onpointerdown = e => { if (held !== null || e.button) return; held = e.pointerId; canvas.setPointerCapture(e.pointerId); aimAt(worldX(e)); };
+canvas.onpointerup = e => { if (e.pointerId !== held) return; held = null; aimAt(worldX(e)); drop(); };
+canvas.onpointercancel = e => { if (e.pointerId === held) held = null; };
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat && e.target.tagName === 'BUTTON') e.preventDefault();
+  if (KEYS[e.code]) { keys[KEYS[e.code]] = true; e.preventDefault(); }
+  else if (['Space', 'ArrowDown', 'Enter', 'NumpadEnter'].includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!e.repeat) drop(); }
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) keys[KEYS[e.code]] = false; });
+addEventListener('blur', () => keys = {});
+$('go').onclick = () => { if (performance.now() - endedAt < 600) return; newGame(); canvas.focus({ preventScroll: true }); };
+let sure = 0;
+$('new').onclick = e => { if (e.detail) canvas.focus({ preventScroll: true });  // ask once more before throwing away a game
+  const ready = sure || game.over || !game.cats.length;
+  clearTimeout(sure); sure = 0; $('new').textContent = 'New game';
+  if (ready) { newGame(); canvas.focus({ preventScroll: true }); }
+  else { $('new').textContent = 'Start over?'; sure = setTimeout(() => { sure = 0; $('new').textContent = 'New game'; }, 3000); }
+};
+$('sound').onclick = e => { if (e.detail) canvas.focus({ preventScroll: true }); soundOn = !soundOn; store.set('sound', soundOn ? 'on' : 'off'); showSound(); };
+function showSound() { $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; }
+let audio;
+function beep(from, to, secs) {
+  if (!soundOn) return;
+  try {
+    audio ??= new AudioContext();
+    const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + secs);
+    v.gain.setValueAtTime(.14, t); v.gain.exponentialRampToValueAtTime(.001, t + secs);
+    o.connect(v).connect(audio.destination); o.start(t); o.stop(t + secs);
+  } catch {}
+}
+
+// One voice per cat, in the same order as CATS. All are long "meee-ow"s, lower and slower for bigger cats.
+// pitch: main note. long: seconds. tune: [when, how high] steps. open: how bright the mouth gets.
+// wobble: [speed, depth] of the tremble.
+const VOICES = [
+  { pitch: 1010, long: 0.72, tune: [[0, .82], [.2, 1.14], [.55, 1.16], [1, .7]], open: 4.6, wobble: [8, .025] },   // newborn kitten: small and sweet
+  { pitch: 910, long: 0.8, tune: [[0, .78], [.3, 1.18], [.5, 1.1], [1, .64]], open: 5, wobble: [7, .022] },       // grey kitten: sweet, early peak
+  { pitch: 830, long: 0.88, tune: [[0, .7], [.45, 1.05], [.68, 1.2], [1, .66]], open: 5.2, wobble: [6, .02] },    // ginger tabby: climbs, then drops
+  { pitch: 730, long: 0.95, tune: [[0, .8], [.15, 1.12], [.6, 1.18], [1, .62]], open: 5.5, wobble: [6, .025] },    // Siamese: bright and held
+  { pitch: 675, long: 1, tune: [[0, .72], [.2, 1.02], [.7, 1.06], [1, .6]], open: 4.2, wobble: [5, .015] },     // black cat: smooth and level
+  { pitch: 645, long: 0.92, tune: [[0, .85], [.18, 1.22], [.45, 1.02], [.65, 1.1], [1, .6]], open: 5.2, wobble: [7, .02] },   // calico: a little double bump
+  { pitch: 580, long: 1.1, tune: [[0, .8], [.35, 1.08], [.6, 1.04], [1, .62]], open: 3.6, wobble: [5, .018] },    // Russian Blue: soft and mellow
+  { pitch: 540, long: 1.04, tune: [[0, .68], [.22, 1.16], [.5, 1.12], [1, .56]], open: 5.2, wobble: [6, .02] },     // tuxedo cat: bold, big slide down
+  { pitch: 505, long: 1.18, tune: [[0, .78], [.25, 1.1], [.65, 1.14], [1, .6]], open: 4, wobble: [5, .02] },       // Ragdoll: soft and dreamy
+  { pitch: 450, long: 1.2, tune: [[0, .7], [.4, 1.02], [.62, 1.14], [1, .58]], open: 4.6, wobble: [6, .022] },    // Maine Coon: slow climb
+  { pitch: 385, long: 1.34, tune: [[0, .75], [.25, 1.12], [.55, 1.05], [1, .55]], open: 4.4, wobble: [6, .02] }    // mega chonk: long and lazy
+];
+function meow(kind) {
+  if (!soundOn) return;
+  try { audio ??= new AudioContext(); mew(audio, kind, audio.currentTime); } catch {}
+}
+function mew(ac, kind, t) {
+  const { pitch: base, long, tune, open, wobble: [speed, deep] } = VOICES[kind];
+  const pitch = base * (.97 + Math.random() * .06);
+  const glide = (param, steps) => steps.forEach(([at, v], i) => i ? param.linearRampToValueAtTime(v, t + at * long) : param.setValueAtTime(v, t));
+  const voice = ac.createOscillator(), mouth = ac.createBiquadFilter(), out = ac.createGain();
+  // A clear, sweet tone: mostly the main note, with only a few gentle overtones
+  voice.setPeriodicWave(ac.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, .5, .26, .12, .06, .03])));
+  glide(voice.frequency, tune.map(([at, k]) => [at, pitch * k]));
+  mouth.type = 'lowpass'; mouth.Q.value = 2.5;          // opens for a long "eee", closes for "ew"
+  glide(mouth.frequency, [[0, pitch * .8], [.2, pitch * open], [.62, pitch * open * .85], [1, pitch * .9]]);
+  const wobble = ac.createOscillator(), depth = ac.createGain();
+  wobble.frequency.value = speed; depth.gain.value = pitch * deep; wobble.connect(depth).connect(voice.frequency);
+  glide(out.gain, [[0, .0001], [.1, .11], [.6, .13], [.85, .06], [1, .0001]]);
+  voice.connect(mouth).connect(out).connect(ac.destination);
+  for (const o of [voice, wobble]) { o.start(t); o.stop(t + long + .02); }
+}
+
+// ---------- Drawing ----------
+function oval(c, x, y, rx, ry, color, a = 0) { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); c.fill(); }
+function stroke(c, color, width, path) { c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); path(c); c.stroke(); }
+// Markings per cat, drawn on a circle of radius 1
+function stripes(c, color) {
+  stroke(c, color, .1, p => { for (const x of [-.24, 0, .24]) { p.moveTo(x, -.88); p.lineTo(x * .8, x ? -.58 : -.48); } });
+  stroke(c, color, .1, p => { for (const s of [-1, 1]) for (const y of [.12, .38, .62]) { p.moveTo(s * 1.02, y); p.lineTo(s * .76, y + .02); } });
+}
+const DETAILS = {
+  'grey kitten'(c) { stripes(c, '#747990'); oval(c, 0, .36, .36, .27, '#f6f4f8'); },
+  'ginger tabby': c => stripes(c, '#d9701c'),
+  'Siamese'(c) { oval(c, 0, .2, .62, .55, '#8a5f48'); oval(c, 0, .22, .5, .44, '#7a5140'); },
+  'calico'(c) { oval(c, -.6, -.5, .55, .6, '#f59a3e', .4); oval(c, .66, -.42, .5, .62, '#443c4d', -.4); oval(c, .5, .85, .4, .3, '#f59a3e', .2); },
+  'tuxedo cat'(c) { oval(c, 0, .62, .52, .55, '#fffaf0'); oval(c, 0, .1, .13, .55, '#fffaf0'); },
+  'Ragdoll'(c) {
+    for (const k of [-1, 1]) { oval(c, k * .56, -.3, .5, .62, '#ab978c', k * .25); oval(c, k * .66, -.52, .34, .4, '#94807a', k * .3); }
+    c.fillStyle = '#fffdf9'; c.beginPath(); c.moveTo(0, -.72); c.quadraticCurveTo(.1, -.1, .62, .34); c.lineTo(-.62, .34); c.quadraticCurveTo(-.1, -.1, 0, -.72); c.fill();   // white stripe, widening to the muzzle
+    oval(c, 0, .34, .62, .25, '#fffdf9');
+    for (let i = 0; i < 9; i++) { const a = .2 + i * .343; oval(c, .98 * Math.cos(a), .98 * Math.sin(a), .3, .22, '#fffdf9', a); }
+  },
+  'Maine Coon'(c) { stripes(c, '#5f3a22'); for (let i = 0; i < 9; i++) { const a = .2 + i * .343; oval(c, .98 * Math.cos(a), .98 * Math.sin(a), .27, .2, '#e6c79f', a); } oval(c, 0, .36, .34, .24, '#f0dcc0'); },
+  'mega chonk'(c) { stripes(c, '#dd7f22'); oval(c, 0, .82, .74, .42, '#fff3dc'); oval(c, 0, .47, .56, .34, '#e6c591'); oval(c, 0, .42, .56, .34, '#fff3dc'); }
+};
+function cat(c, kind, x, y, r, angle = 0, worried = false) {
+  const [name, , fur, shade, eye] = CATS[kind], dark = name === 'black cat' || name === 'tuxedo cat';
+  c.save(); c.translate(x, y); c.rotate(angle); c.scale(r, r); c.lineJoin = 'round';
+  for (const s of [-1, 1]) {      // ears, tucked behind the head
+    const color = name === 'calico' ? (s < 0 ? '#f59a3e' : '#443c4d') : name === 'Siamese' ? '#7a5140' : name === 'Ragdoll' ? '#94807a' : shade;
+    const ear = (k, fill) => { c.fillStyle = c.strokeStyle = fill; c.lineWidth = .1 * k; c.beginPath(); c.moveTo(s * (.55 - .33 * k), -.8); c.lineTo(s * (.55 + .14), -.88 - .3 * k); c.lineTo(s * (.55 + .31 * k), -.55); c.closePath(); c.fill(); c.stroke(); };
+    ear(1, color); ear(.55, '#ff9fb0');
+    if (name === 'Maine Coon') { c.fillStyle = shade; c.beginPath(); c.moveTo(s * .6, -1.1); c.lineTo(s * .76, -1.28); c.lineTo(s * .78, -1.06); c.fill(); }
+  }
+  oval(c, 0, 0, 1, 1, shade);
+  c.save(); c.beginPath(); c.arc(0, 0, 1, 0, 7); c.clip(); oval(c, -.07, -.09, .96, .94, fur); DETAILS[name]?.(c); c.restore();
+  // Face
+  const ink = '#33202b';
+  if (kind < 2) { c.translate(0, -.04); c.scale(1.2, 1.2); }   // kittens: bigger faces, so they read when tiny
+  for (const s of [-1, 1]) {
+    if (name === 'mega chonk' && !worried) stroke(c, ink, .06, p => p.arc(s * .36, .06, .14, 3.5, 5.92));
+    else if (name === 'newborn kitten' && !worried) stroke(c, ink, .08, p => p.arc(s * .36, -.04, .13, .4, 2.74));
+    else {
+      oval(c, s * .37, -.02, .2, .21, ink); oval(c, s * .37, -.02, .165, .175, eye);
+      oval(c, s * .37, -.02, worried ? .13 : .065, worried ? .14 : .15, ink); oval(c, s * .37 - .05, -.09, .045, .05, '#fff');
+    }
+    stroke(c, dark || name === 'Siamese' ? '#ffffffaa' : '#33202b77', .03, p => { for (const y of [0, .13]) { p.moveTo(s * .55, .26 + y); p.lineTo(s * .93, .2 + y * 1.7); } });
+    oval(c, s * .58, .22, .1, .06, '#ff7d9455');
+  }
+  c.fillStyle = '#ff7f93'; c.beginPath(); c.moveTo(-.09, .17); c.lineTo(.09, .17); c.lineTo(0, .27); c.closePath(); c.fill();
+  const mouth = name === 'black cat' || name === 'Siamese' ? '#ffd9cf' : ink;
+  if (worried) oval(c, 0, .43, .09, .11, mouth);
+  else stroke(c, mouth, .05, p => { p.moveTo(-.2, .32); p.quadraticCurveTo(-.1, .45, 0, .3); p.quadraticCurveTo(.1, .45, .2, .32); });
+  c.restore();
+}
+function fit(cv, c, units) {
+  const w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(cv.clientHeight * devicePixelRatio);
+  const changed = cv.width !== w || cv.height !== h;
+  if (changed) { cv.width = w; cv.height = h; }
+  c.setTransform(w / units, 0, 0, w / units, 0, 0);
+  return changed;
+}
+function draw(dt) {
+  const c = ctx, g = game;
+  fit(canvas, c, 440); c.clearRect(0, 0, 440, H + 40);
+  const worry = g.cats.some(f => f.high > .4);
+  c.fillStyle = '#8f5f35'; c.beginPath(); c.roundRect(0, LINE - 16, 440, H + 40 - LINE + 16, 16); c.fill();
+  c.fillStyle = '#c98f55'; c.beginPath(); c.roundRect(0, LINE - 16, 440, H + 40 - LINE + 8, 16); c.fill();
+  for (const s of [0, 1]) {       // open flaps
+    c.save(); if (s) { c.translate(440, 0); c.scale(-1, 1); }
+    c.fillStyle = '#dba869'; c.beginPath(); c.moveTo(2, LINE - 6); c.lineTo(20, LINE - 6); c.lineTo(14, LINE + 74); c.lineTo(0, LINE + 80); c.closePath(); c.fill(); c.restore();
+  }
+  c.save(); c.translate(WALL, 0);
+  c.fillStyle = '#f3d3a2'; c.fillRect(0, LINE - 16, W, H - LINE + 16);
+  c.fillStyle = '#eac48d'; for (let y = LINE + 66; y < H; y += 164) c.fillRect(0, y, W, 4);    // cardboard creases
+  c.fillStyle = '#c08a4f55'; c.fillRect(0, LINE - 16, 9, H - LINE + 16);
+  c.fillStyle = '#17696b'; c.fillRect(0, LINE - 17, W, 17);                                     // open top
+  stroke(c, worry ? '#e23a4e' : '#a86f3c', worry ? 5 : 3, p => { p.setLineDash([10, 10]); p.moveTo(4, LINE); p.lineTo(W - 4, LINE); }); c.setLineDash([]);
+
+  if (!g.over) {
+    if (g.wait <= 0) stroke(c, '#33202b55', 3, p => { p.setLineDash([3, 11]); p.moveTo(g.aim, HOLD_Y + CATS[g.now][1] + 8); p.lineTo(g.aim, H - 6); });
+    c.setLineDash([]);
+    c.globalAlpha = 1 - g.wait / DROP_WAIT * .7; cat(c, g.now, g.aim, HOLD_Y, CATS[g.now][1] * (1 - g.wait * .6)); c.globalAlpha = 1;
+  }
+  for (const f of g.cats) cat(c, f.kind, f.x, f.y, f.r, f.angle, f.high > .4 || g.over);
+  puffs = puffs.filter(p => (p.age += dt) < .35);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const p of puffs) for (let i = 0; i < 8; i++) {
+    const t = p.age / .35, d = p.r * (.8 + t * 1.3); oval(c, p.x + d * Math.cos(i * .785), p.y + d * Math.sin(i * .785), p.r * .2 * (1 - t), p.r * .2 * (1 - t), p.color);
+  }
+  // Next cat, in the corner away from the one being held
+  const nx = g.aim > W / 2 ? 34 : W - 34;
+  c.fillStyle = '#fff6df'; c.beginPath(); c.roundRect(nx - 48, 0, 96, 88, 16); c.fill();
+  c.fillStyle = '#43152b'; c.font = '900 16px Nunito,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('Next', nx, 19);
+  cat(c, g.next, nx, 55, Math.min(26, CATS[g.next][1]));
+  c.restore();
+}
+const lineCtx = $('line').getContext('2d');
+function drawLine() { if (fit($('line'), lineCtx, 440)) CATS.forEach((_, i) => cat(lineCtx, i, 20 + i * 40, 22, 9 + i * .85)); }
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .1); last = now; spare += dt;
+  while (spare >= 1 / 60) { spare -= 1 / 60; tick(1 / 60); }
+  draw(dt); drawLine(); requestAnimationFrame(frame);
+}
+function start(saved) {
+  newGame(); showSound();
+  if (saved?.game && !saved.game.over) { game = saved.game; showScore(); }
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+const hot = window.claude?.hot;   // when hosted on Claude, keep the game if the page updates
+hot?.snapshot?.(() => ({ game }));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>
