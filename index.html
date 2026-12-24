@@ -28,7 +28,13 @@ h2{font:400 28px/1.1 "Titan One","Arial Black",sans-serif;margin:0}p{margin:0}
 button{font:900 16px Nunito,system-ui,sans-serif;min-height:44px;border:0;border-radius:14px;padding:0 16px;background:var(--cream);color:var(--ink);cursor:pointer}
 button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
 #go{background:var(--red);color:#fff;font-size:18px;padding:0 26px;min-height:50px}#go:hover{background:#cc3357}
-.bar{display:flex;gap:10px;justify-content:space-between}
+.bar{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between}
+#vol{display:flex;align-items:center;gap:8px;flex:0 1 250px;min-height:44px}#vol svg{width:24px;flex:none}#percent{width:3em;text-align:right;font-variant-numeric:tabular-nums}
+#volume{--v:70%;flex:1;height:44px;margin:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer;touch-action:none}
+#volume::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#ffc94a var(--v),#0f4e50 var(--v))}
+#volume::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:var(--cream);box-shadow:0 2px 0 #0f4e50}
+#volume::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#ffc94a var(--v),#0f4e50 var(--v))}
+#volume::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--cream);box-shadow:0 2px 0 #0f4e50}
 @media (max-height:600px){#awning{display:none}}
 @media (max-height:500px) and (orientation:landscape){main{display:grid;grid-template-columns:calc((100vh - 16px)*.8148) 220px;grid-template-rows:auto auto auto;column-gap:20px;width:max-content;padding:8px 0;align-content:start}#stage{grid-area:1/1/4/2}header{flex-wrap:wrap}#card{inset:8% 4% auto}.bar{align-self:start}}
 </style>
@@ -40,7 +46,7 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #ffd24a;outline-of
 <div id="stage"><canvas id="board" tabindex="0" role="img" aria-label="Cat box. Left and right arrows aim, Space drops."></canvas>
 <div id="card" hidden><h2>The box is full!</h2><p id="msg"></p><button id="go">Play again</button></div></div>
 <canvas id="line" role="img" aria-label="Cats from smallest to biggest: newborn kitten, grey kitten, ginger tabby, Siamese, black cat, calico, Russian Blue, tuxedo cat, Ragdoll, Maine Coon, mega chonk"></canvas>
-<div class="bar"><button id="new">New game</button><button id="sound">Sound on</button></div>
+<div class="bar"><button id="new">New game</button><label id="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path id="waves" d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input type="range" id="volume" min="0" max="100" value="70" aria-label="Volume"><span id="percent">70%</span></label></div>
 </main>
 <script>
 {
@@ -65,7 +71,7 @@ const store = {
   get(k) { try { return localStorage.getItem('cattumble-' + k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('cattumble-' + k, v); } catch {} }
 };
-let best = Number(store.get('best')) || 0, soundOn = store.get('sound') !== 'off';
+let best = Number(store.get('best')) || 0, volume = Number(store.get('volume') ?? (store.get('sound') === 'off' ? 0 : 70));
 let game, puffs = [], keys = {}, last = 0, spare = 0;
 
 const pick = () => Math.floor(Math.random() * DROPPABLE);
@@ -203,7 +209,7 @@ canvas.onpointerup = e => { if (e.pointerId !== held) return; held = null; aimAt
 canvas.onpointercancel = e => { if (e.pointerId === held) held = null; };
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
   if (e.repeat && e.target.tagName === 'BUTTON') e.preventDefault();
   if (KEYS[e.code]) { keys[KEYS[e.code]] = true; e.preventDefault(); }
   else if (['Space', 'ArrowDown', 'Enter', 'NumpadEnter'].includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!e.repeat) drop(); }
@@ -218,17 +224,31 @@ $('new').onclick = e => { if (e.detail) canvas.focus({ preventScroll: true });  
   if (ready) { newGame(); canvas.focus({ preventScroll: true }); }
   else { $('new').textContent = 'Start over?'; sure = setTimeout(() => { sure = 0; $('new').textContent = 'New game'; }, 3000); }
 };
-$('sound').onclick = e => { if (e.detail) canvas.focus({ preventScroll: true }); soundOn = !soundOn; store.set('sound', soundOn ? 'on' : 'off'); showSound(); };
-function showSound() { $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; }
-let audio;
+let audio, master;          // every sound goes through master, which sets the volume
+const loudness = () => 2 * (volume / 100) ** 2;           // ears hear a curve, not a straight line
+function speaker() {
+  if (!audio) { audio = new AudioContext(); master = audio.createGain(); master.gain.value = loudness();
+    const limit = audio.createDynamicsCompressor();       // stops a crowd of meows from crackling
+    limit.threshold.value = -6; limit.knee.value = 3; limit.ratio.value = 16; master.connect(limit).connect(audio.destination);
+  }
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+function showSound() {
+  $('volume').value = volume; $('volume').style.setProperty('--v', volume + '%');
+  $('percent').textContent = volume + '%'; $('waves').style.opacity = volume ? 1 : 0;
+}
+$('volume').oninput = e => { volume = Number(e.target.value); store.set('volume', volume); if (master) master.gain.value = loudness(); showSound(); };
+$('volume').onchange = () => meow(3);                     // a sample meow at the new volume
+$('volume').onpointerup = () => setTimeout(() => canvas.focus({ preventScroll: true }));   // so Space drops cats again
 function beep(from, to, secs) {
-  if (!soundOn) return;
+  if (!volume) return;
   try {
-    audio ??= new AudioContext();
+    speaker();
     const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
     o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + secs);
     v.gain.setValueAtTime(.14, t); v.gain.exponentialRampToValueAtTime(.001, t + secs);
-    o.connect(v).connect(audio.destination); o.start(t); o.stop(t + secs);
+    o.connect(v).connect(master); o.start(t); o.stop(t + secs);
   } catch {}
 }
 
@@ -249,8 +269,8 @@ const VOICES = [
   { pitch: 385, long: 1.34, tune: [[0, .75], [.25, 1.12], [.55, 1.05], [1, .55]], open: 4.4, wobble: [6, .02] }    // mega chonk: long and lazy
 ];
 function meow(kind) {
-  if (!soundOn) return;
-  try { audio ??= new AudioContext(); mew(audio, kind, audio.currentTime); } catch {}
+  if (!volume) return;
+  try { mew(speaker(), kind, audio.currentTime); } catch {}
 }
 function mew(ac, kind, t) {
   const { pitch: base, long, tune, open, wobble: [speed, deep] } = VOICES[kind];
@@ -265,7 +285,7 @@ function mew(ac, kind, t) {
   const wobble = ac.createOscillator(), depth = ac.createGain();
   wobble.frequency.value = speed; depth.gain.value = pitch * deep; wobble.connect(depth).connect(voice.frequency);
   glide(out.gain, [[0, .0001], [.1, .11], [.6, .13], [.85, .06], [1, .0001]]);
-  voice.connect(mouth).connect(out).connect(ac.destination);
+  voice.connect(mouth).connect(out).connect(ac === audio ? master : ac.destination);
   for (const o of [voice, wobble]) { o.start(t); o.stop(t + long + .02); }
 }
 
